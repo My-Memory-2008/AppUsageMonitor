@@ -10,7 +10,7 @@ version = 1.0
 requirements = python3,kivy,pyjnius,android
 
 android.permissions = FOREGROUND_SERVICE,PACKAGE_USAGE_STATS,RECEIVE_BOOT_COMPLETED,WAKE_LOCK
-android.services = MyService:./service.py:foreground
+android.services = MyService:service.py
 android.accept_sdk_license = True
 
 # THESE 4 LINES ARE THE EXACT FIX FOR THE BUILD TOOLS ERROR
