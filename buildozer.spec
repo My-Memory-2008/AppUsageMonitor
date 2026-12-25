@@ -18,12 +18,12 @@ android.services = MyService:./service.py:foreground
 # Accept Android SDK licenses automatically during build
 android.accept_sdk_license = True
 
-# --- CRITICAL FIX: The correct key is 'android.build_tools' ---
+# --- CRITICAL FIX: The correct key is 'android.build_tools_version' ---
 android.api = 33
 android.minapi = 21
 android.ndk = 27c
-android.build_tools = "33.0.0"
-# --------------------------------------------------------------
+android.build_tools_version = 33.0.0
+# ----------------------------------------------------------------------
 
 orientation = portrait
 fullscreen = 0
