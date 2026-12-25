@@ -17,6 +17,11 @@ jobs:
       with:
         python-version: '3.10'
 
+    - name: Clear Buildozer Cache (Prevent stale SDK issues)
+      run: |
+        rm -rf ~/.buildozer
+        rm -rf .buildozer
+
     - name: Install system dependencies
       run: |
         sudo apt-get update
@@ -47,7 +52,7 @@ jobs:
 
     - name: Build APK with Buildozer
       run: |
-        # Buildozer will now use the stable versions defined in buildozer.spec
+        # Buildozer will now correctly read android.build_tools = "33.0.0"
         buildozer android debug
 
     - name: Upload APK Artifact
