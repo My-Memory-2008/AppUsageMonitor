@@ -52,7 +52,7 @@ jobs:
 
     - name: Build APK with Buildozer
       run: |
-        # Buildozer will now correctly read android.build_tools = "33.0.0"
+        # Buildozer will now correctly read android.build_tools_version = 33.0.0
         buildozer android debug
 
     - name: Upload APK Artifact
