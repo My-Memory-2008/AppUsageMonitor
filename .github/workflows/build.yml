@@ -52,20 +52,19 @@ jobs:
 
     - name: Pre-install Android Build Tools (Bypass Buildozer Bug)
       run: |
-        echo "Pre-installing stable Android SDK components to bypass Buildozer bug..."
+        echo "Pre-installing stable Android SDK components..."
         SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
-        mkdir -p $SDK_DIR/cmdline-tools/latest
+        mkdir -p $SDK_DIR
         
-        # Download stable command line tools
-        wget -q https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip -O /tmp/cmdline-tools.zip
-        unzip -q /tmp/cmdline-tools.zip -d /tmp/
-        mv /tmp/cmdline-tools/* $SDK_DIR/cmdline-tools/latest/
+        # Download the EXACT command line tools version Buildozer expects (has tools/bin/sdkmanager)
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O /tmp/cmdline-tools.zip
+        unzip -q /tmp/cmdline-tools.zip -d $SDK_DIR
         
         # Accept all licenses silently
-        yes | $SDK_DIR/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
+        yes | $SDK_DIR/tools/bin/sdkmanager --licenses > /dev/null
         
         # Install the EXACT stable versions we need
-        $SDK_DIR/cmdline-tools/latest/bin/sdkmanager "platforms;android-33" "build-tools;33.0.0"
+        $SDK_DIR/tools/bin/sdkmanager "platforms;android-33" "build-tools;33.0.0" "platform-tools"
         
         # Tell the system where the SDK is
         echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
