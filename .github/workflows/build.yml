@@ -17,7 +17,7 @@ jobs:
       with:
         python-version: '3.10'
 
-    - name: Clear Buildozer Cache (Prevent stale SDK issues)
+    - name: Clear Buildozer Cache
       run: |
         rm -rf ~/.buildozer
         rm -rf .buildozer
@@ -50,9 +50,21 @@ jobs:
         python -m pip install --upgrade pip
         pip install buildozer cython==0.29.33 virtualenv
 
+    - name: Verify buildozer.spec
+      run: |
+        echo "=========================================="
+        echo "CHECKING CONTENTS OF buildozer.spec:"
+        cat buildozer.spec
+        echo "=========================================="
+        if grep -q "android.build_tools_version = 33.0.0" buildozer.spec; then
+          echo "SUCCESS: build_tools_version is correctly set!"
+        else
+          echo "ERROR: build_tools_version is MISSING or INCORRECT in the file GitHub sees!"
+          exit 1
+        fi
+
     - name: Build APK with Buildozer
       run: |
-        # Buildozer will now correctly read android.build_tools_version = 33.0.0
         buildozer android debug
 
     - name: Upload APK Artifact
