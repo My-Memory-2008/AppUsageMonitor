@@ -47,6 +47,7 @@ jobs:
 
     - name: Build APK with Buildozer
       run: |
+        # Buildozer will now use the stable versions defined in buildozer.spec
         buildozer android debug
 
     - name: Upload APK Artifact
