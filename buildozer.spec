@@ -7,7 +7,6 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
 version = 1.0
 
-# Use standard python3. The master branch of p4a has the pip compatibility fixes.
 requirements = python3,kivy,pyjnius,android
 
 android.permissions = FOREGROUND_SERVICE,PACKAGE_USAGE_STATS,RECEIVE_BOOT_COMPLETED,WAKE_LOCK
@@ -19,8 +18,8 @@ android.minapi = 21
 android.ndk = 27c
 android.build_tools_version = 33.0.0
 
-# CRITICAL: Use the master branch of python-for-android, which contains the fix for the new pip crash
-p4a.branch = master
+# CRITICAL: Point Buildozer to our locally patched, bug-free version of python-for-android
+p4a.source_dir = /home/runner/python-for-android
 
 orientation = portrait
 fullscreen = 0
