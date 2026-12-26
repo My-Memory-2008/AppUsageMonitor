@@ -1,7 +1,26 @@
+import sys
+import traceback
+
+# Global exception handler to catch ALL crashes
+def global_exception_handler(exc_type, exc_value, exc_traceback):
+    error_msg = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    print(f"CRITICAL ERROR: {error_msg}", file=sys.stderr)
+    # Try to show popup if Kivy is running
+    try:
+        from kivy.uix.popup import Popup
+        from kivy.uix.label import Label
+        popup = Popup(title="App Error", 
+                     content=Label(text=str(exc_value), halign='left', valign='top'),
+                     size_hint=(0.9, 0.8))
+        popup.open()
+    except:
+        pass
+
+sys.excepthook = global_exception_handler
+
 import time
 import sqlite3
 import os
-import traceback
 
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
@@ -13,15 +32,18 @@ class UsageMonitorApp(App):
     def build(self):
         layout = BoxLayout(orientation='vertical', padding=20, spacing=20)
         
-        self.status_label = Label(text="Status: Stopped", font_size=20, color=(1, 0, 0, 1))
+        self.status_label = Label(text="Status: Stopped\n\nTap buttons below", 
+                                 font_size=18, color=(1, 0, 0, 1))
         
         perm_btn = Button(text="1. Grant Usage Access Permission", size_hint_y=0.2)
         perm_btn.bind(on_press=self.request_permission)
         
-        start_btn = Button(text="2. Start Monitoring", size_hint_y=0.2, background_color=(0.2, 0.8, 0.2, 1))
+        start_btn = Button(text="2. Start Monitoring", size_hint_y=0.2, 
+                          background_color=(0.2, 0.8, 0.2, 1))
         start_btn.bind(on_press=self.start_service)
         
-        stop_btn = Button(text="3. Stop Monitoring", size_hint_y=0.2, background_color=(0.8, 0.2, 0.2, 1))
+        stop_btn = Button(text="3. Stop Monitoring", size_hint_y=0.2, 
+                         background_color=(0.8, 0.2, 0.2, 1))
         stop_btn.bind(on_press=self.stop_service)
         
         view_btn = Button(text="4. View Recent Logs", size_hint_y=0.2)
@@ -36,7 +58,8 @@ class UsageMonitorApp(App):
         return layout
 
     def show_popup(self, title, text):
-        content = Label(text=str(text), halign='left', valign='top', text_size=(400, None))
+        content = Label(text=str(text), halign='left', valign='top', 
+                       text_size=(400, None))
         popup = Popup(title=title, content=content, size_hint=(0.9, 0.8))
         popup.open()
 
@@ -50,26 +73,27 @@ class UsageMonitorApp(App):
             intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+            self.status_label.text = "Status: Permission screen opened\n\nEnable for this app"
         except Exception as e:
-            self.show_popup("Permission Error", traceback.format_exc())
+            self.show_popup("Permission Error", f"{type(e).__name__}: {str(e)}")
 
     def start_service(self):
         try:
             from android import start_service
             start_service('App Usage Monitor', 'Monitoring app usage', '')
-            self.status_label.text = "Status: Running in Background"
+            self.status_label.text = "Status: Running in Background\n\nService started"
             self.status_label.color = (0, 1, 0, 1)
         except Exception as e:
-            self.show_popup("Start Service Error", traceback.format_exc())
+            self.show_popup("Start Service Error", f"{type(e).__name__}: {str(e)}")
 
     def stop_service(self):
         try:
             from android import stop_service
             stop_service()
-            self.status_label.text = "Status: Stopped"
+            self.status_label.text = "Status: Stopped\n\nService stopped"
             self.status_label.color = (1, 0, 0, 1)
         except Exception as e:
-            self.show_popup("Stop Service Error", traceback.format_exc())
+            self.show_popup("Stop Service Error", f"{type(e).__name__}: {str(e)}")
 
     def view_logs(self):
         try:
@@ -79,7 +103,7 @@ class UsageMonitorApp(App):
             db_path = os.path.join(context.getFilesDir().getAbsolutePath(), 'app_usage.db')
             
             if not os.path.exists(db_path):
-                self.show_popup("No Data", "No logs recorded yet.")
+                self.show_popup("No Data", "No logs recorded yet.\n\nStart monitoring first.")
                 return
                 
             conn = sqlite3.connect(db_path)
@@ -89,7 +113,7 @@ class UsageMonitorApp(App):
             conn.close()
             
             if not rows:
-                self.show_popup("No Data", "No logs recorded yet.")
+                self.show_popup("No Data", "No logs recorded yet.\n\nStart monitoring first.")
                 return
                 
             text = "Recent Activity:\n\n"
@@ -103,7 +127,11 @@ class UsageMonitorApp(App):
                 
             self.show_popup("Logs", text)
         except Exception as e:
-            self.show_popup("View Logs Error", traceback.format_exc())
+            self.show_popup("View Logs Error", f"{type(e).__name__}: {str(e)}")
 
 if __name__ == '__main__':
-    UsageMonitorApp().run()
+    try:
+        UsageMonitorApp().run()
+    except Exception as e:
+        print(f"FATAL: {e}", file=sys.stderr)
+        raise
