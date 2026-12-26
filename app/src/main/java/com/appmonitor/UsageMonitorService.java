@@ -15,7 +15,6 @@ import androidx.core.app.NotificationCompat;
 import java.util.List;
 
 public class UsageMonitorService extends Service {
-
     public static boolean isRunning = false;
     private SQLiteDatabase db;
     private String lastApp = null;
@@ -43,41 +42,30 @@ public class UsageMonitorService extends Service {
 
     private void startForeground() {
         String channelId = "usage_monitor_channel";
-        
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                channelId,
-                "Usage Monitor",
-                NotificationManager.IMPORTANCE_LOW
-            );
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            manager.createNotificationChannel(channel);
+            NotificationChannel channel = new NotificationChannel(channelId, "Usage Monitor", NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
-
         Notification notification = new NotificationCompat.Builder(this, channelId)
             .setContentTitle("App Usage Monitor")
             .setContentText("Monitoring app usage in background")
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .build();
-
         startForeground(1, notification);
     }
 
     private void startMonitoring() {
-        monitorThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                while (isRunning) {
-                    try {
-                        String currentApp = getTopApp();
-                        if (currentApp != null && !currentApp.equals(lastApp)) {
-                            logTransition(currentApp, lastApp);
-                            lastApp = currentApp;
-                        }
-                        Thread.sleep(3000);
-                    } catch (Exception e) {
-                        e.printStackTrace();
+        monitorThread = new Thread(() -> {
+            while (isRunning) {
+                try {
+                    String currentApp = getTopApp();
+                    if (currentApp != null && !currentApp.equals(lastApp)) {
+                        logTransition(currentApp, lastApp);
+                        lastApp = currentApp;
                     }
+                    Thread.sleep(3000);
+                } catch (Exception e) {
+                    e.printStackTrace();
                 }
             }
         });
@@ -88,37 +76,26 @@ public class UsageMonitorService extends Service {
         UsageStatsManager usageStatsManager = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
         long endTime = System.currentTimeMillis();
         long beginTime = endTime - 5000;
-        
-        List<UsageStats> usageStatsList = usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_BEST, beginTime, endTime);
+        List<UsageStats> usageStatsList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_BEST, beginTime, endTime);
         
         String topApp = null;
         long maxTime = 0;
-        
         for (UsageStats stat : usageStatsList) {
-            long lastTime = stat.getLastTimeUsed();
-            if (lastTime > maxTime) {
-                maxTime = lastTime;
+            if (stat.getLastTimeUsed() > maxTime) {
+                maxTime = stat.getLastTimeUsed();
                 topApp = stat.getPackageName();
             }
         }
-        
         return topApp;
     }
 
     private void logTransition(String currentApp, String lastApp) {
         double now = System.currentTimeMillis() / 1000.0;
-        
         if (lastApp != null) {
-            db.execSQL("UPDATE usage_logs SET end_time = ?, duration = ? - start_time " +
-                      "WHERE package_name = ? AND end_time IS NULL " +
-                      "ORDER BY start_time DESC LIMIT 1",
-                      new Object[]{now, now, lastApp});
+            db.execSQL("UPDATE usage_logs SET end_time = ?, duration = ? - start_time WHERE package_name = ? AND end_time IS NULL ORDER BY start_time DESC LIMIT 1", new Object[]{now, now, lastApp});
         }
-        
         if (currentApp != null) {
-            db.execSQL("INSERT INTO usage_logs (package_name, start_time) VALUES (?, ?)",
-                      new Object[]{currentApp, now});
+            db.execSQL("INSERT INTO usage_logs (package_name, start_time) VALUES (?, ?)", new Object[]{currentApp, now});
         }
     }
 
@@ -126,16 +103,10 @@ public class UsageMonitorService extends Service {
     public void onDestroy() {
         super.onDestroy();
         isRunning = false;
-        if (monitorThread != null) {
-            monitorThread.interrupt();
-        }
-        if (db != null) {
-            db.close();
-        }
+        if (monitorThread != null) monitorThread.interrupt();
+        if (db != null) db.close();
     }
 
     @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    public IBinder onBind(Intent intent) { return null; }
 }
