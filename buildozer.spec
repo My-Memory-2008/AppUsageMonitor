@@ -7,7 +7,8 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
 version = 1.0
 
-requirements = python3,kivy,pyjnius,android
+# CRITICAL FIX: Pinning pip to 23.3.1 prevents the "capture_logging" crash in python-for-android
+requirements = python3,kivy,pyjnius,android,pip==23.3.1
 
 android.permissions = FOREGROUND_SERVICE,PACKAGE_USAGE_STATS,RECEIVE_BOOT_COMPLETED,WAKE_LOCK
 android.services = MyService:service.py
