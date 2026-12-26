@@ -43,50 +43,63 @@ class UsageMonitorApp(App):
         return layout
 
     def request_permission(self):
-        context = get_context()
-        intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-        context.startActivity(intent)
+        try:
+            context = get_context()
+            intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            context.startActivity(intent)
+        except Exception as e:
+            self.show_popup("Error", f"Failed to open settings: {e}")
 
     def start_service(self):
-        from android import start_service
-        start_service('MyService')
-        self.status_label.text = "Status: Running in Background"
-        self.status_label.color = (0, 1, 0, 1)
+        try:
+            import android
+            # CORRECT syntax for python-for-android: requires title, description, and arg
+            android.start_service(title='App Usage Monitor', description='Monitoring app usage', arg='')
+            self.status_label.text = "Status: Running in Background"
+            self.status_label.color = (0, 1, 0, 1)
+        except Exception as e:
+            self.show_popup("Error", f"Failed to start service: {e}")
 
     def stop_service(self):
-        from android import stop_service
-        stop_service('MyService')
-        self.status_label.text = "Status: Stopped"
-        self.status_label.color = (1, 0, 0, 1)
+        try:
+            import android
+            android.stop_service()
+            self.status_label.text = "Status: Stopped"
+            self.status_label.color = (1, 0, 0, 1)
+        except Exception as e:
+            self.show_popup("Error", f"Failed to stop service: {e}")
 
     def view_logs(self):
-        context = get_context()
-        db_path = os.path.join(context.getFilesDir().getAbsolutePath(), 'app_usage.db')
-        
-        if not os.path.exists(db_path):
-            self.show_popup("No Data", "No logs recorded yet.")
-            return
+        try:
+            context = get_context()
+            db_path = os.path.join(context.getFilesDir().getAbsolutePath(), 'app_usage.db')
             
-        conn = sqlite3.connect(db_path)
-        c = conn.cursor()
-        c.execute("SELECT package_name, start_time, end_time, duration FROM usage_logs ORDER BY id DESC LIMIT 5")
-        rows = c.fetchall()
-        conn.close()
-        
-        if not rows:
-            self.show_popup("No Data", "No logs recorded yet.")
-            return
+            if not os.path.exists(db_path):
+                self.show_popup("No Data", "No logs recorded yet.")
+                return
+                
+            conn = sqlite3.connect(db_path)
+            c = conn.cursor()
+            c.execute("SELECT package_name, start_time, end_time, duration FROM usage_logs ORDER BY id DESC LIMIT 5")
+            rows = c.fetchall()
+            conn.close()
             
-        text = "Recent Activity:\n\n"
-        for row in rows:
-            pkg, start, end, dur = row
-            start_str = time.strftime('%H:%M:%S', time.localtime(start))
-            end_str = time.strftime('%H:%M:%S', time.localtime(end)) if end else "Running"
-            dur_str = f"{dur:.1f}s" if dur else "N/A"
-            app_name = pkg.split('.')[-1] 
-            text += f"[{app_name}]\nStart: {start_str} | End: {end_str} | Dur: {dur_str}\n\n"
-            
-        self.show_popup("Logs", text)
+            if not rows:
+                self.show_popup("No Data", "No logs recorded yet.")
+                return
+                
+            text = "Recent Activity:\n\n"
+            for row in rows:
+                pkg, start, end, dur = row
+                start_str = time.strftime('%H:%M:%S', time.localtime(start))
+                end_str = time.strftime('%H:%M:%S', time.localtime(end)) if end else "Running"
+                dur_str = f"{dur:.1f}s" if dur else "N/A"
+                app_name = pkg.split('.')[-1] 
+                text += f"[{app_name}]\nStart: {start_str} | End: {end_str} | Dur: {dur_str}\n\n"
+                
+            self.show_popup("Logs", text)
+        except Exception as e:
+            self.show_popup("Error", f"Failed to read logs: {e}")
 
     def show_popup(self, title, text):
         popup = Popup(title=title, content=Label(text=text, halign='left', valign='top'), 
