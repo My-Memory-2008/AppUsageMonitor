@@ -21,3 +21,4 @@ android.build_tools_version = 33.0.0
 
 orientation = portrait
 fullscreen = 0
+requirements = python3,kivy,pyjnius,android,pip==23.3.1
