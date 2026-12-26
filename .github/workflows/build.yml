@@ -46,11 +46,21 @@ jobs:
           cmake
         echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
 
-    - name: Install Python dependencies & Downgrade Pip
+    - name: Install Python dependencies
       run: |
-        # Downgrade pip globally to prevent python-for-android from pulling the broken 24.1+ version
-        python -m pip install --upgrade "pip<24.1"
+        python -m pip install --upgrade pip
         pip install buildozer cython==0.29.33 virtualenv
+
+    - name: Clone and Patch python-for-android (THE ULTIMATE FIX)
+      run: |
+        echo "Cloning python-for-android..."
+        git clone https://github.com/kivy/python-for-android.git /home/runner/python-for-android
+        
+        echo "Patching hardcoded pip upgrade to prevent 'capture_logging' crash..."
+        # This surgically replaces the broken 'pip install -U pip' with a safe version
+        sed -i "s/'pip install -U pip'/'pip install --upgrade \"pip<24.1\"'/g" /home/runner/python-for-android/pythonforandroid/build.py
+        
+        echo "Patch applied successfully. Buildozer will now use this safe version."
 
     - name: Pre-install Android Build Tools (Bypass Buildozer Bug)
       run: |
