@@ -82,7 +82,7 @@ while True:
         if current_app != last_app:
             log_transition(current_app, last_app)
             last_app = current_app
-    except Exception as e:
-        pass # Prevent crash on transient errors
+    except Exception:
+        pass  # Silently ignore transient errors to keep the service alive
     
     time.sleep(3) 
