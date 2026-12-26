@@ -15,33 +15,9 @@
         android:gravity="center"
         android:layout_marginBottom="30dp" />
 
-    <Button
-        android:id="@+id/permButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="1. Grant Usage Access Permission"
-        android:layout_marginBottom="10dp" />
-
-    <Button
-        android:id="@+id/startButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="2. Start Monitoring"
-        android:backgroundTint="#4CAF50"
-        android:layout_marginBottom="10dp" />
-
-    <Button
-        android:id="@+id/stopButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="3. Stop Monitoring"
-        android:backgroundTint="#F44336"
-        android:layout_marginBottom="10dp" />
-
-    <Button
-        android:id="@+id/viewButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="4. View Recent Logs" />
+    <Button android:id="@+id/permButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1. Grant Usage Access Permission" android:layout_marginBottom="10dp" />
+    <Button android:id="@+id/startButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="2. Start Monitoring" android:backgroundTint="#4CAF50" android:layout_marginBottom="10dp" />
+    <Button android:id="@+id/stopButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="3. Stop Monitoring" android:backgroundTint="#F44336" android:layout_marginBottom="10dp" />
+    <Button android:id="@+id/viewButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="4. View Recent Logs" />
 
 </LinearLayout>
