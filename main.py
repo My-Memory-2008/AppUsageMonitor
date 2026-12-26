@@ -1,20 +1,13 @@
 import time
 import sqlite3
 import os
+import traceback
+
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
-from jnius import autoclass, cast
-
-Context = autoclass('android.content.Context')
-Intent = autoclass('android.content.Intent')
-Settings = autoclass('android.provider.Settings')
-PythonActivity = autoclass('org.kivy.android.PythonActivity')
-
-def get_context():
-    return PythonActivity.mActivity
 
 class UsageMonitorApp(App):
     def build(self):
@@ -42,36 +35,47 @@ class UsageMonitorApp(App):
         
         return layout
 
+    def show_popup(self, title, text):
+        content = Label(text=str(text), halign='left', valign='top', text_size=(400, None))
+        popup = Popup(title=title, content=content, size_hint=(0.9, 0.8))
+        popup.open()
+
     def request_permission(self):
         try:
-            context = get_context()
+            from jnius import autoclass
+            Intent = autoclass('android.content.Intent')
+            Settings = autoclass('android.provider.Settings')
+            PythonActivity = autoclass('org.kivy.android.PythonActivity')
+            context = PythonActivity.mActivity
             intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         except Exception as e:
-            self.show_popup("Error", f"Failed to open settings: {e}")
+            self.show_popup("Permission Error", traceback.format_exc())
 
     def start_service(self):
         try:
-            import android
-            # CORRECT syntax for python-for-android: requires title, description, and arg
-            android.start_service(title='App Usage Monitor', description='Monitoring app usage', arg='')
+            from android import start_service
+            start_service('App Usage Monitor', 'Monitoring app usage', '')
             self.status_label.text = "Status: Running in Background"
             self.status_label.color = (0, 1, 0, 1)
         except Exception as e:
-            self.show_popup("Error", f"Failed to start service: {e}")
+            self.show_popup("Start Service Error", traceback.format_exc())
 
     def stop_service(self):
         try:
-            import android
-            android.stop_service()
+            from android import stop_service
+            stop_service()
             self.status_label.text = "Status: Stopped"
             self.status_label.color = (1, 0, 0, 1)
         except Exception as e:
-            self.show_popup("Error", f"Failed to stop service: {e}")
+            self.show_popup("Stop Service Error", traceback.format_exc())
 
     def view_logs(self):
         try:
-            context = get_context()
+            from jnius import autoclass
+            PythonActivity = autoclass('org.kivy.android.PythonActivity')
+            context = PythonActivity.mActivity
             db_path = os.path.join(context.getFilesDir().getAbsolutePath(), 'app_usage.db')
             
             if not os.path.exists(db_path):
@@ -99,12 +103,7 @@ class UsageMonitorApp(App):
                 
             self.show_popup("Logs", text)
         except Exception as e:
-            self.show_popup("Error", f"Failed to read logs: {e}")
-
-    def show_popup(self, title, text):
-        popup = Popup(title=title, content=Label(text=text, halign='left', valign='top'), 
-                      size_hint=(0.9, 0.8))
-        popup.open()
+            self.show_popup("View Logs Error", traceback.format_exc())
 
 if __name__ == '__main__':
     UsageMonitorApp().run()
