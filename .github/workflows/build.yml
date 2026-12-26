@@ -46,11 +46,9 @@ jobs:
           cmake
         echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
 
-    - name: Install Python dependencies & Fix Pip Bug
+    - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
-        # Force a stable pip version to prevent the "capture_logging" crash in python-for-android
-        python -m pip install pip==23.3.1
         pip install buildozer cython==0.29.33 virtualenv
 
     - name: Pre-install Android Build Tools (Bypass Buildozer Bug)
