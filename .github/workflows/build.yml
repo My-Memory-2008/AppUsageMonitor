@@ -46,9 +46,11 @@ jobs:
           cmake
         echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
 
-    - name: Install Python dependencies
+    - name: Install Python dependencies & Fix Pip Bug
       run: |
         python -m pip install --upgrade pip
+        # Force a stable pip version to prevent the "capture_logging" crash in python-for-android
+        python -m pip install pip==23.3.1
         pip install buildozer cython==0.29.33 virtualenv
 
     - name: Pre-install Android Build Tools (Bypass Buildozer Bug)
@@ -57,24 +59,18 @@ jobs:
         SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
         mkdir -p $SDK_DIR
         
-        # Download the command line tools
         wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O /tmp/cmdline-tools.zip
         unzip -q /tmp/cmdline-tools.zip -d $SDK_DIR
         
-        # Explicitly pass --sdk_root to avoid the IllegalArgumentException
         yes | $SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR --licenses > /dev/null
-        
-        # Install the EXACT stable versions we need
         $SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR "platforms;android-33" "build-tools;33.0.0" "platform-tools"
         
-        # Tell the system where the SDK is
         echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
         echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
         echo "Pre-installation complete!"
 
     - name: Build APK with Buildozer
       run: |
-        # Buildozer will now find the pre-installed 33.0.0 tools and skip the broken 38.0.0rc2 download
         buildozer android debug
 
     - name: Upload APK Artifact
