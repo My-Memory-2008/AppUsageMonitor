@@ -456,13 +456,11 @@
 
 
 
-
 package com.appmonitor;
 
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -490,6 +488,17 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
+    
+    // --- CLASS-LEVEL CONSTANTS (Fixes the compilation error) ---
+    private static final int BG = Color.parseColor("#1a1410");
+    private static final int TEXT = Color.parseColor("#e8d5b7");
+    private static final int ACCENT = Color.parseColor("#d4a574");
+    private static final int RUNNING = Color.parseColor("#4caf50");
+    private static final int STOPPED = Color.parseColor("#f44336");
+    private static final int BUTTON_BG = Color.parseColor("#2a1f18");
+    private static final int LOG_BG = Color.parseColor("#0f0a08");
+    // -----------------------------------------------------------
+
     private TextView statusText;
     private LinearLayout logContainer;
     private ScrollView logScroll;
@@ -502,14 +511,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pm = getPackageManager();
-
-        final int BG = Color.parseColor("#1a1410");
-        final int TEXT = Color.parseColor("#e8d5b7");
-        final int ACCENT = Color.parseColor("#d4a574");
-        final int RUNNING = Color.parseColor("#4caf50");
-        final int STOPPED = Color.parseColor("#f44336");
-        final int BUTTON_BG = Color.parseColor("#2a1f18");
-        final int LOG_BG = Color.parseColor("#0f0a08");
 
         Typeface mono = Typeface.MONOSPACE;
 
@@ -690,7 +691,6 @@ public class MainActivity extends AppCompatActivity {
                 double endTime = cursor.getDouble(3);
                 double duration = cursor.getDouble(4);
 
-                // Use app_name if available, otherwise format the package name nicely
                 String displayName = (appName != null && !appName.isEmpty()) ? appName : formatPackageName(pkg);
                 String startStr = sdf.format(new Date((long)(startTime * 1000)));
                 String endStr = endTime > 0 ? sdf.format(new Date((long)(endTime * 1000))) : "NOW";
@@ -700,7 +700,6 @@ public class MainActivity extends AppCompatActivity {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                // Compact padding for tight spacing
                 row.setPadding(16, 10, 16, 10); 
                 LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -708,7 +707,6 @@ public class MainActivity extends AppCompatActivity {
 
                 // App Icon
                 ImageView iconView = new ImageView(this);
-                // Fixed size in pixels (~40dp)
                 LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(120, 120);
                 iconParams.setMargins(0, 0, 24, 0);
                 iconView.setLayoutParams(iconParams);
@@ -720,9 +718,8 @@ public class MainActivity extends AppCompatActivity {
                 if (icon != null) {
                     iconView.setImageDrawable(icon);
                 } else {
-                    // Fallback colored square if icon fails
                     GradientDrawable fallback = new GradientDrawable();
-                    fallback.setColor(Color.parseColor("#d4a574"));
+                    fallback.setColor(ACCENT);
                     fallback.setCornerRadius(16);
                     iconView.setImageDrawable(fallback);
                 }
@@ -734,7 +731,6 @@ public class MainActivity extends AppCompatActivity {
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
                 textView.setLayoutParams(textParams);
                 
-                // Two-line text: App Name on top, Time/Duration below
                 textView.setText(displayName + "\n" + startStr + " → " + endStr + "  (" + durStr + ")");
                 textView.setTextColor(TEXT);
                 textView.setTypeface(Typeface.MONOSPACE);
@@ -750,7 +746,7 @@ public class MainActivity extends AppCompatActivity {
                             ViewGroup.LayoutParams.MATCH_PARENT, 2);
                     divParams.setMargins(16, 0, 16, 0);
                     divider.setLayoutParams(divParams);
-                    divider.setBackgroundColor(Color.parseColor("#2a1f18"));
+                    divider.setBackgroundColor(BUTTON_BG);
                     logContainer.addView(divider);
                 }
                 
@@ -768,7 +764,6 @@ public class MainActivity extends AppCompatActivity {
         cursor.close();
     }
 
-    // Helper to turn "com.whatsapp" into "Whatsapp"
     private String formatPackageName(String pkg) {
         if (pkg == null) return "Unknown";
         String name = pkg;
