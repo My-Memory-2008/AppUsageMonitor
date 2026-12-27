@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
@@ -18,6 +19,7 @@ public class UsageMonitorService extends Service {
     public static boolean isRunning = false;
     private SQLiteDatabase db;
     private String lastApp = null;
+    private long openRowId = -1;   // id of the currently-open usage row
     private Thread monitorThread;
 
     @Override
@@ -25,16 +27,24 @@ public class UsageMonitorService extends Service {
         super.onCreate();
         db = openOrCreateDatabase("app_usage.db", MODE_PRIVATE, null);
         db.execSQL("CREATE TABLE IF NOT EXISTS usage_logs (" +
-                   "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                   "package_name TEXT, " +
-                   "start_time REAL, " +
-                   "end_time REAL, " +
-                   "duration REAL)");
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "package_name TEXT, " +
+                "start_time REAL, " +
+                "end_time REAL, " +
+                "duration REAL)");
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         isRunning = true;
+        lastApp = null;
+        openRowId = -1;
+        // Close any dangling open rows left from a previous session (no LIMIT = valid on Android)
+        try {
+            double now = System.currentTimeMillis() / 1000.0;
+            db.execSQL("UPDATE usage_logs SET end_time = ?, duration = ? - start_time WHERE end_time IS NULL",
+                    new Object[]{now, now});
+        } catch (Exception ignored) { }
         startForeground();
         startMonitoring();
         return START_STICKY;
@@ -43,14 +53,15 @@ public class UsageMonitorService extends Service {
     private void startForeground() {
         String channelId = "usage_monitor_channel";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(channelId, "Usage Monitor", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel channel = new NotificationChannel(
+                    channelId, "Usage Monitor", NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
         Notification notification = new NotificationCompat.Builder(this, channelId)
-            .setContentTitle("App Usage Monitor")
-            .setContentText("Monitoring app usage in background")
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
-            .build();
+                .setContentTitle("App Usage Monitor")
+                .setContentText("Monitoring app usage in background")
+                .setSmallIcon(android.R.drawable.ic_menu_info_details)
+                .build();
         startForeground(1, notification);
     }
 
@@ -60,8 +71,8 @@ public class UsageMonitorService extends Service {
                 try {
                     String currentApp = getTopApp();
                     if (currentApp != null && !currentApp.equals(lastApp)) {
-                        logTransition(currentApp, lastApp);
-                        lastApp = currentApp;
+                        logTransition(currentApp);
+                        lastApp = currentApp;   // always advance, even if a write failed
                     }
                     Thread.sleep(3000);
                 } catch (Exception e) {
@@ -73,30 +84,37 @@ public class UsageMonitorService extends Service {
     }
 
     private String getTopApp() {
-        UsageStatsManager usageStatsManager = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-        long endTime = System.currentTimeMillis();
-        long beginTime = endTime - 5000;
-        List<UsageStats> usageStatsList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_BEST, beginTime, endTime);
-        
-        String topApp = null;
-        long maxTime = 0;
-        for (UsageStats stat : usageStatsList) {
-            if (stat.getLastTimeUsed() > maxTime) {
-                maxTime = stat.getLastTimeUsed();
-                topApp = stat.getPackageName();
+        UsageStatsManager u = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        long end = System.currentTimeMillis();
+        long begin = end - 10000;   // 10s window for more reliable detection
+        List<UsageStats> list = u.queryUsageStats(UsageStatsManager.INTERVAL_BEST, begin, end);
+        String top = null;
+        long max = 0;
+        for (UsageStats s : list) {
+            if (s.getLastTimeUsed() > max) {
+                max = s.getLastTimeUsed();
+                top = s.getPackageName();
             }
         }
-        return topApp;
+        return top;
     }
 
-    private void logTransition(String currentApp, String lastApp) {
+    private void logTransition(String currentApp) {
         double now = System.currentTimeMillis() / 1000.0;
-        if (lastApp != null) {
-            db.execSQL("UPDATE usage_logs SET end_time = ?, duration = ? - start_time WHERE package_name = ? AND end_time IS NULL ORDER BY start_time DESC LIMIT 1", new Object[]{now, now, lastApp});
+        // 1) Close the previously-open row by its id (plain WHERE id = ? is fully supported)
+        if (openRowId != -1) {
+            try {
+                db.execSQL("UPDATE usage_logs SET end_time = ?, duration = ? - start_time WHERE id = ?",
+                        new Object[]{now, now, openRowId});
+            } catch (Exception e) { e.printStackTrace(); }
         }
-        if (currentApp != null) {
-            db.execSQL("INSERT INTO usage_logs (package_name, start_time) VALUES (?, ?)", new Object[]{currentApp, now});
-        }
+        // 2) Open a new row for the current app and remember its id
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("package_name", currentApp);
+            cv.put("start_time", now);
+            openRowId = db.insert("usage_logs", null, cv);
+        } catch (Exception e) { e.printStackTrace(); }
     }
 
     @Override
