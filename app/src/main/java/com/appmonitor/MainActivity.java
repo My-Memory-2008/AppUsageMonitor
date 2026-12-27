@@ -461,8 +461,6 @@
 
 
 
-
-
 package com.appmonitor;
 
 import android.app.AppOpsManager;
@@ -482,6 +480,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -502,103 +501,77 @@ public class MainActivity extends AppCompatActivity {
     private Handler refreshHandler;
     private Runnable refreshRunnable;
 
+    // palette
+    private static final int BG      = Color.parseColor("#1a1410");
+    private static final int CARD    = Color.parseColor("#0f0a08");
+    private static final int TEXT    = Color.parseColor("#e8d5b7");
+    private static final int ACCENT  = Color.parseColor("#d4a574");
+    private static final int MUTED   = Color.parseColor("#9a8468");
+    private static final int RUNNING = Color.parseColor("#4caf50");
+    private static final int STOPPED = Color.parseColor("#f44336");
+    private static final int BTN     = Color.parseColor("#2a1f18");
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pm = getPackageManager();
-
-        final int BG = Color.parseColor("#1a1410");
-        final int TEXT = Color.parseColor("#e8d5b7");
-        final int ACCENT = Color.parseColor("#d4a574");
-        final int RUNNING = Color.parseColor("#4caf50");
-        final int STOPPED = Color.parseColor("#f44336");
-        final int BUTTON_BG = Color.parseColor("#2a1f18");
-
         Typeface mono = Typeface.MONOSPACE;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(32, 48, 32, 32);
+        root.setPadding(dp(20), dp(28), dp(20), dp(16));
 
-        // Title
         TextView title = new TextView(this);
         title.setText("APP USAGE MONITOR");
         title.setTextColor(ACCENT);
         title.setTypeface(mono, Typeface.BOLD);
         title.setTextSize(20);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, 24);
+        title.setPadding(0, 0, 0, dp(18));
         root.addView(title);
 
-        // Status card
         statusText = new TextView(this);
         statusText.setText("[ STATUS: STOPPED ]");
         statusText.setTextColor(STOPPED);
         statusText.setTypeface(mono, Typeface.BOLD);
-        statusText.setTextSize(16);
+        statusText.setTextSize(15);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, 20, 0, 20);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            GradientDrawable statusBg = new GradientDrawable();
-            statusBg.setColor(Color.parseColor("#2a1f18"));
-            statusBg.setCornerRadius(12);
-            statusText.setBackground(statusBg);
-        }
+        statusText.setPadding(0, dp(16), 0, dp(16));
+        statusText.setBackground(rounded(BTN, dp(12)));
         root.addView(statusText);
+        root.addView(spacer(dp(14)));
 
-        root.addView(spacer(16));
-
-        // Action buttons
-        Button permBtn = makeButton("▶ GRANT USAGE ACCESS", ACCENT, BUTTON_BG, mono);
-        Button startBtn = makeButton("▶ START MONITORING", RUNNING, BUTTON_BG, mono);
-        Button stopBtn = makeButton("■ STOP MONITORING", STOPPED, BUTTON_BG, mono);
-
+        Button permBtn  = makeButton("▶ GRANT USAGE ACCESS", ACCENT, mono);
+        Button startBtn = makeButton("▶ START MONITORING", RUNNING, mono);
+        Button stopBtn  = makeButton("■ STOP MONITORING", STOPPED, mono);
         permBtn.setOnClickListener(v -> requestUsagePermission());
         startBtn.setOnClickListener(v -> startMonitoring());
         stopBtn.setOnClickListener(v -> stopMonitoring());
-
         root.addView(permBtn);
-        root.addView(spacer(12));
+        root.addView(spacer(dp(10)));
         root.addView(startBtn);
-        root.addView(spacer(12));
+        root.addView(spacer(dp(10)));
         root.addView(stopBtn);
+        root.addView(spacer(dp(20)));
 
-        root.addView(spacer(24));
-
-        // Log header
         TextView logHeader = new TextView(this);
         logHeader.setText("─── RECENT ACTIVITY ───");
         logHeader.setTextColor(ACCENT);
         logHeader.setTypeface(mono, Typeface.BOLD);
         logHeader.setTextSize(14);
         logHeader.setGravity(Gravity.CENTER);
-        logHeader.setPadding(0, 0, 0, 12);
+        logHeader.setPadding(0, 0, 0, dp(10));
         root.addView(logHeader);
 
-        // Scrollable log area with rows
         ScrollView scroll = new ScrollView(this);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            GradientDrawable logBg = new GradientDrawable();
-            logBg.setColor(Color.parseColor("#0f0a08"));
-            logBg.setCornerRadius(12);
-            scroll.setBackground(logBg);
-        }
+        scroll.setBackground(rounded(CARD, dp(12)));
 
         logContainer = new LinearLayout(this);
         logContainer.setOrientation(LinearLayout.VERTICAL);
-        logContainer.setPadding(16, 16, 16, 16);
-
-        TextView emptyMsg = new TextView(this);
-        emptyMsg.setText("  Waiting for activity...\n");
-        emptyMsg.setTextColor(TEXT);
-        emptyMsg.setTypeface(mono);
-        emptyMsg.setTextSize(12);
-        emptyMsg.setTag("empty");
-        logContainer.addView(emptyMsg);
-
+        logContainer.setPadding(dp(12), dp(12), dp(12), dp(12));
         scroll.addView(logContainer);
         root.addView(scroll);
 
@@ -607,200 +580,170 @@ public class MainActivity extends AppCompatActivity {
         db = openOrCreateDatabase("app_usage.db", MODE_PRIVATE, null);
         db.execSQL("CREATE TABLE IF NOT EXISTS usage_logs (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "package_name TEXT, " +
-                "app_name TEXT, " +
-                "start_time REAL, " +
-                "end_time REAL, " +
-                "duration REAL)");
-        try { db.execSQL("ALTER TABLE usage_logs ADD COLUMN app_name TEXT"); } catch (Exception ignored) { }
+                "package_name TEXT, app_name TEXT, " +
+                "start_time REAL, end_time REAL, duration REAL)");
+        try { db.execSQL("ALTER TABLE usage_logs ADD COLUMN app_name TEXT"); } catch (Exception ignored) {}
 
         refreshHandler = new Handler(Looper.getMainLooper());
         refreshRunnable = new Runnable() {
-            @Override
-            public void run() {
-                viewLogs();
-                refreshHandler.postDelayed(this, 3000);
-            }
+            @Override public void run() { renderLogs(); refreshHandler.postDelayed(this, 2500); }
         };
-        refreshHandler.postDelayed(refreshRunnable, 1000);
+        refreshHandler.postDelayed(refreshRunnable, 800);
 
         updateStatus();
     }
 
-    private Button makeButton(String text, int textColor, int bgColor, Typeface font) {
+    private Button makeButton(String text, int color, Typeface font) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextColor(textColor);
+        b.setTextColor(color);
         b.setTypeface(font, Typeface.BOLD);
         b.setTextSize(14);
         b.setAllCaps(false);
-        b.setPadding(20, 24, 20, 24);
         b.setGravity(Gravity.CENTER);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(bgColor);
-            bg.setCornerRadius(12);
-            b.setBackground(bg);
-        }
+        b.setPadding(dp(16), dp(14), dp(16), dp(14));
+        b.setBackground(rounded(BTN, dp(12)));
         return b;
     }
 
-    private View spacer(int dp) {
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(radius);
+        return g;
+    }
+
+    private View spacer(int h) {
         View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp));
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
         return v;
     }
 
+    private int dp(int d) { return Math.round(d * getResources().getDisplayMetrics().density); }
+
+    // Resolve real launcher name; backfill DB if missing
+    private String resolveName(long rowId, String pkg, String stored) {
+        if (stored != null && !stored.isEmpty() && !stored.equals(pkg)) return stored;
+        String name = pkg;
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            CharSequence l = pm.getApplicationLabel(ai);
+            if (l != null && l.length() > 0) name = l.toString();
+        } catch (Exception ignored) {}
+        if (!name.equals(pkg) && rowId > 0) {
+            try { db.execSQL("UPDATE usage_logs SET app_name = ? WHERE id = ?", new Object[]{name, rowId}); }
+            catch (Exception ignored) {}
+        }
+        return name;
+    }
+
+    private Drawable resolveIcon(String pkg) {
+        try { return pm.getApplicationIcon(pkg); } catch (Exception e) { return null; }
+    }
+
+    private void renderLogs() {
+        logContainer.removeAllViews();
+        Cursor c = db.rawQuery(
+                "SELECT id, app_name, package_name, start_time, end_time, duration " +
+                "FROM usage_logs ORDER BY id DESC LIMIT 15", null);
+        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+        Typeface mono = Typeface.MONOSPACE;
+
+        if (c.getCount() == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("  Waiting for activity…");
+            empty.setTextColor(MUTED);
+            empty.setTypeface(mono);
+            logContainer.addView(empty);
+        } else {
+            do {
+                long id = c.getLong(0);
+                String pkg = c.getString(2);
+                String name = resolveName(id, pkg, c.getString(1));
+                double start = c.getDouble(3), end = c.getDouble(4), dur = c.getDouble(5);
+                String s = sdf.format(new Date((long)(start*1000)));
+                String e = end > 0 ? sdf.format(new Date((long)(end*1000))) : "NOW";
+                String d = dur > 0 ? String.format(Locale.getDefault(), "%.1fs", dur) : "—";
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, 0, dp(14)); // spacing between entries
+                row.setLayoutParams(lp);
+
+                ImageView icon = new ImageView(this);
+                int sz = dp(34);
+                icon.setLayoutParams(new LinearLayout.LayoutParams(sz, sz));
+                Drawable dr = resolveIcon(pkg);
+                if (dr != null) icon.setImageDrawable(dr);
+                else icon.setBackgroundColor(Color.parseColor("#3a2c20"));
+                row.addView(icon);
+
+                LinearLayout txt = new LinearLayout(this);
+                txt.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                tlp.setMargins(dp(12), 0, 0, 0);
+                txt.setLayoutParams(tlp);
+
+                TextView nameTv = new TextView(this);
+                nameTv.setText(name);
+                nameTv.setTextColor(TEXT);
+                nameTv.setTypeface(mono, Typeface.BOLD);
+                nameTv.setTextSize(14);
+                txt.addView(nameTv);
+
+                TextView timeTv = new TextView(this);
+                timeTv.setText(s + "  →  " + e + "   (" + d + ")");
+                timeTv.setTextColor(MUTED);
+                timeTv.setTypeface(mono);
+                timeTv.setTextSize(12);
+                txt.addView(timeTv);
+
+                row.addView(txt);
+                logContainer.addView(row);
+            } while (c.moveToNext());
+        }
+        c.close();
+    }
+
     private void requestUsagePermission() {
-        Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
-        startActivity(intent);
-        Toast.makeText(this, "Enable 'App Usage Monitor' in the list", Toast.LENGTH_LONG).show();
+        startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        Toast.makeText(this, "Enable 'App Usage Monitor'", Toast.LENGTH_LONG).show();
     }
 
     private boolean hasUsagePermission() {
-        AppOpsManager appOps = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
-        int mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
-                android.os.Process.myUid(), getPackageName());
-        return mode == AppOpsManager.MODE_ALLOWED;
+        AppOpsManager a = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+        return a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
     }
 
     private void startMonitoring() {
-        if (!hasUsagePermission()) {
-            Toast.makeText(this, "Grant Usage Access first!", Toast.LENGTH_LONG).show();
-            return;
-        }
-        Intent serviceIntent = new Intent(this, UsageMonitorService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
-        }
+        if (!hasUsagePermission()) { Toast.makeText(this, "Grant Usage Access first!", Toast.LENGTH_LONG).show(); return; }
+        Intent i = new Intent(this, UsageMonitorService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i); else startService(i);
         updateStatus();
         Toast.makeText(this, "Monitoring started", Toast.LENGTH_SHORT).show();
     }
 
     private void stopMonitoring() {
-        Intent serviceIntent = new Intent(this, UsageMonitorService.class);
-        stopService(serviceIntent);
+        stopService(new Intent(this, UsageMonitorService.class));
         updateStatus();
         Toast.makeText(this, "Monitoring stopped", Toast.LENGTH_SHORT).show();
     }
 
-    private void viewLogs() {
-        Cursor cursor = db.rawQuery(
-                "SELECT app_name, package_name, start_time, end_time, duration FROM usage_logs ORDER BY id DESC LIMIT 15",
-                null);
-        logContainer.removeAllViews();
-
-        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
-
-        if (cursor.moveToFirst()) {
-            boolean first = true;
-            do {
-                String appName = cursor.getString(0);
-                String pkg = cursor.getString(1);
-                double startTime = cursor.getDouble(2);
-                double endTime = cursor.getDouble(3);
-                double duration = cursor.getDouble(4);
-
-                String displayName = (appName != null && !appName.isEmpty()) ? appName : pkg;
-                String startStr = sdf.format(new Date((long)(startTime * 1000)));
-                String endStr = endTime > 0 ? sdf.format(new Date((long)(endTime * 1000))) : "NOW";
-                String durStr = duration > 0 ? String.format(Locale.getDefault(), "%.1fs", duration) : "—";
-
-                // Add spacing between rows
-                if (!first) {
-                    View divider = new View(this);
-                    divider.setLayoutParams(new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, 1));
-                    divider.setBackgroundColor(Color.parseColor("#3a2a1e"));
-                    logContainer.addView(divider);
-                    logContainer.addView(spacer(8));
-                }
-                first = false;
-
-                // Row container
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(8, 4, 8, 4);
-
-                // App icon
-                ImageView icon = new ImageView(this);
-                int iconSize = (int) (40 * getResources().getDisplayMetrics().density);
-                LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(iconSize, iconSize);
-                iconParams.setMargins(0, 0, 16, 0);
-                icon.setLayoutParams(iconParams);
-                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                try {
-                    Drawable d = pm.getApplicationIcon(pkg);
-                    icon.setImageDrawable(d);
-                } catch (Exception e) {
-                    icon.setBackgroundColor(Color.parseColor("#3a2a1e"));
-                }
-                row.addView(icon);
-
-                // Text content
-                LinearLayout textBlock = new LinearLayout(this);
-                textBlock.setOrientation(LinearLayout.VERTICAL);
-                textBlock.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-                TextView nameView = new TextView(this);
-                nameView.setText(displayName);
-                nameView.setTextColor(Color.parseColor("#e8d5b7"));
-                nameView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                nameView.setTextSize(13);
-
-                TextView timeView = new TextView(this);
-                timeView.setText(String.format(Locale.getDefault(), "%s → %s  (%s)", startStr, endStr, durStr));
-                timeView.setTextColor(Color.parseColor("#a89070"));
-                timeView.setTypeface(Typeface.MONOSPACE);
-                timeView.setTextSize(11);
-
-                textBlock.addView(nameView);
-                textBlock.addView(spacer(4));
-                textBlock.addView(timeView);
-                row.addView(textBlock);
-
-                logContainer.addView(row);
-            } while (cursor.moveToNext());
-        } else {
-            TextView empty = new TextView(this);
-            empty.setText("  Waiting for activity...\n");
-            empty.setTextColor(Color.parseColor("#e8d5b7"));
-            empty.setTypeface(Typeface.MONOSPACE);
-            empty.setTextSize(12);
-            logContainer.addView(empty);
-        }
-        cursor.close();
-    }
-
-    private View spacer(int dp) {
-        View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp));
-        return v;
-    }
-
     private void updateStatus() {
         if (UsageMonitorService.isRunning) {
-            statusText.setText("[ STATUS: RUNNING ]");
-            statusText.setTextColor(Color.parseColor("#4caf50"));
+            statusText.setText("[ STATUS: RUNNING ]"); statusText.setTextColor(RUNNING);
         } else {
-            statusText.setText("[ STATUS: STOPPED ]");
-            statusText.setTextColor(Color.parseColor("#f44336"));
+            statusText.setText("[ STATUS: STOPPED ]"); statusText.setTextColor(STOPPED);
         }
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        updateStatus();
-    }
-
-    @Override
-    protected void onDestroy() {
+    @Override protected void onResume() { super.onResume(); updateStatus(); }
+    @Override protected void onDestroy() {
         super.onDestroy();
         if (refreshHandler != null) refreshHandler.removeCallbacks(refreshRunnable);
         if (db != null) db.close();
