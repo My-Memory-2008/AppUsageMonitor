@@ -154,7 +154,6 @@
 
 
 
-
 package com.appmonitor;
 
 import android.app.AppOpsManager;
@@ -164,6 +163,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -189,85 +189,103 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Retro color palette
-        final int BG = Color.parseColor("#1a1410");
-        final int TEXT = Color.parseColor("#e8d5b7");
-        final int ACCENT = Color.parseColor("#d4a574");
-        final int RUNNING = Color.parseColor("#4caf50");
-        final int STOPPED = Color.parseColor("#f44336");
-        final int BUTTON_BG = Color.parseColor("#2a1f18");
+        // Clean color palette
+        final int BG = Color.parseColor("#0f0f0f");
+        final int CARD_BG = Color.parseColor("#1a1a1a");
+        final int TEXT = Color.parseColor("#e0e0e0");
+        final int ACCENT = Color.parseColor("#ff9800");
+        final int RUNNING = Color.parseColor("#00e676");
+        final int STOPPED = Color.parseColor("#ff5252");
+        final int BTN_START = Color.parseColor("#00c853");
+        final int BTN_STOP = Color.parseColor("#d50000");
+        final int BTN_PERM = Color.parseColor("#2979ff");
+        final int BTN_VIEW = Color.parseColor("#ff9800");
 
         Typeface mono = Typeface.MONOSPACE;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(40, 60, 40, 40);
+        root.setPadding(32, 48, 32, 32);
 
-        // Title bar
+        // Title
         TextView title = new TextView(this);
-        title.setText("╔══════════════════════════╗\n║   APP USAGE MONITOR v1.2   ║\n╚══════════════════════════╝");
+        title.setText("APP USAGE MONITOR");
         title.setTextColor(ACCENT);
         title.setTypeface(mono, Typeface.BOLD);
-        title.setTextSize(16);
+        title.setTextSize(20);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, 30);
+        title.setPadding(0, 0, 0, 24);
         root.addView(title);
 
-        // Status
+        // Status card
+        View statusCard = makeCard(CARD_BG, 24);
         statusText = new TextView(this);
         statusText.setText("[ STATUS: STOPPED ]");
         statusText.setTextColor(STOPPED);
         statusText.setTypeface(mono, Typeface.BOLD);
-        statusText.setTextSize(18);
+        statusText.setTextSize(16);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, 0, 0, 40);
-        root.addView(statusText);
+        statusText.setPadding(0, 24, 0, 24);
+        statusCard.addView(statusText);
+        root.addView(statusCard);
 
-        // Divider
-        root.addView(makeDivider(ACCENT));
+        root.addView(spacer(20));
 
-        // Buttons
-        Button permBtn = makeButton("▶ GRANT USAGE ACCESS", ACCENT, BUTTON_BG, mono);
-        Button startBtn = makeButton("▶ START MONITORING", Color.parseColor("#4caf50"), BUTTON_BG, mono);
-        Button stopBtn = makeButton("■ STOP MONITORING", Color.parseColor("#f44336"), BUTTON_BG, mono);
-        Button viewBtn = makeButton("▤ VIEW RECENT LOGS", ACCENT, BUTTON_BG, mono);
-
+        // Permission button
+        Button permBtn = makeCardButton("GRANT USAGE ACCESS", BTN_PERM, mono);
         permBtn.setOnClickListener(v -> requestUsagePermission());
-        startBtn.setOnClickListener(v -> startMonitoring());
-        stopBtn.setOnClickListener(v -> stopMonitoring());
-        viewBtn.setOnClickListener(v -> viewLogs());
-
         root.addView(permBtn);
-        root.addView(spacer(20));
-        root.addView(startBtn);
-        root.addView(spacer(20));
-        root.addView(stopBtn);
-        root.addView(spacer(30));
-        root.addView(makeDivider(ACCENT));
 
-        // Logs header
+        root.addView(spacer(12));
+
+        // Start button
+        Button startBtn = makeCardButton("START MONITORING", BTN_START, mono);
+        startBtn.setOnClickListener(v -> startMonitoring());
+        root.addView(startBtn);
+
+        root.addView(spacer(12));
+
+        // Stop button
+        Button stopBtn = makeCardButton("STOP MONITORING", BTN_STOP, mono);
+        stopBtn.setOnClickListener(v -> stopMonitoring());
+        root.addView(stopBtn);
+
+        root.addView(spacer(24));
+
+        // Logs card
+        View logCard = makeCard(CARD_BG, 24);
+        logCard.setPadding(24, 24, 24, 24);
+
         TextView logHeader = new TextView(this);
-        logHeader.setText("─── RECENT ACTIVITY LOG ───");
+        logHeader.setText("RECENT ACTIVITY");
         logHeader.setTextColor(ACCENT);
         logHeader.setTypeface(mono, Typeface.BOLD);
         logHeader.setTextSize(14);
         logHeader.setGravity(Gravity.CENTER);
-        logHeader.setPadding(0, 20, 0, 10);
-        root.addView(logHeader);
+        logHeader.setPadding(0, 0, 0, 16);
+        logCard.addView(logHeader);
 
-        // Scrollable log area
         ScrollView scroll = new ScrollView(this);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         logView = new TextView(this);
-        logView.setText("  (tap VIEW RECENT LOGS to refresh)\n");
+        logView.setText("Loading...");
         logView.setTextColor(TEXT);
         logView.setTypeface(mono);
-        logView.setTextSize(13);
-        logView.setPadding(10, 10, 10, 10);
+        logView.setTextSize(12);
+        logView.setLineSpacing(0, 1.3f);
         scroll.addView(logView);
-        root.addView(scroll);
+        logCard.addView(scroll);
+
+        root.addView(logCard);
+
+        root.addView(spacer(16));
+
+        // View logs button
+        Button viewBtn = makeCardButton("REFRESH LOGS", BTN_VIEW, mono);
+        viewBtn.setOnClickListener(v -> viewLogs());
+        root.addView(viewBtn);
 
         setContentView(root);
 
@@ -282,31 +300,40 @@ public class MainActivity extends AppCompatActivity {
         try { db.execSQL("ALTER TABLE usage_logs ADD COLUMN app_name TEXT"); } catch (Exception ignored) { }
 
         updateStatus();
+        viewLogs(); // Auto-load logs on start
     }
 
-    private Button makeButton(String text, int textColor, int bgColor, Typeface font) {
+    private View makeCard(int bgColor, int padding) {
+        View card = new View(this);
+        card.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.setBackgroundColor(bgColor);
+        card.setPadding(padding, padding, padding, padding);
+        // Rounded corners
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(bgColor);
+        bg.setCornerRadius(12);
+        card.setBackground(bg);
+        return card;
+    }
+
+    private Button makeCardButton(String text, int color, Typeface font) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextColor(textColor);
-        b.setBackgroundColor(bgColor);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundColor(color);
         b.setTypeface(font, Typeface.BOLD);
         b.setTextSize(14);
-        b.setAllCaps(false);
-        b.setPadding(20, 25, 20, 25);
-        // Retro bordered look via outline (API 21+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            b.setOutlineProvider(null);
-        }
+        b.setAllCaps(true);
+        b.setPadding(0, 20, 0, 20);
+        b.setGravity(Gravity.CENTER);
+        // Rounded corners
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(8);
+        b.setBackground(bg);
         return b;
-    }
-
-    private View makeDivider(int color) {
-        View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 2));
-        v.setBackgroundColor(color);
-        v.setAlpha(0.5f);
-        return v;
     }
 
     private View spacer(int dp) {
@@ -341,7 +368,7 @@ public class MainActivity extends AppCompatActivity {
             startService(serviceIntent);
         }
         statusText.setText("[ STATUS: RUNNING ]");
-        statusText.setTextColor(Color.parseColor("#4caf50"));
+        statusText.setTextColor(Color.parseColor("#00e676"));
         Toast.makeText(this, "Monitoring started", Toast.LENGTH_SHORT).show();
     }
 
@@ -349,7 +376,7 @@ public class MainActivity extends AppCompatActivity {
         Intent serviceIntent = new Intent(this, UsageMonitorService.class);
         stopService(serviceIntent);
         statusText.setText("[ STATUS: STOPPED ]");
-        statusText.setTextColor(Color.parseColor("#f44336"));
+        statusText.setTextColor(Color.parseColor("#ff5252"));
         Toast.makeText(this, "Monitoring stopped", Toast.LENGTH_SHORT).show();
     }
 
@@ -369,7 +396,6 @@ public class MainActivity extends AppCompatActivity {
                 double endTime = cursor.getDouble(3);
                 double duration = cursor.getDouble(4);
 
-                // Fallback: if app_name is null (old rows), show package
                 String displayName = (appName != null && !appName.isEmpty()) ? appName : pkg;
 
                 String startStr = sdf.format(new Date((long)(startTime * 1000)));
@@ -377,14 +403,14 @@ public class MainActivity extends AppCompatActivity {
                 String durStr = duration > 0 ? String.format(Locale.getDefault(), "%.1fs", duration) : "—";
 
                 sb.append(String.format(Locale.getDefault(),
-                        "  %-20s  %s → %s  (%s)\n",
-                        truncate(displayName, 20), startStr, endStr, durStr));
+                        "%-18s  %s → %s  (%s)\n",
+                        truncate(displayName, 18), startStr, endStr, durStr));
                 count++;
             } while (cursor.moveToNext());
-            sb.insert(0, String.format("  %d entries recorded:\n\n", count));
+            sb.insert(0, String.format(Locale.getDefault(), "%d entries:\n\n", count));
         } else {
-            sb.append("  (no activity recorded yet)\n");
-            sb.append("  Start monitoring and open some apps.\n");
+            sb.append("No activity recorded yet.\n");
+            sb.append("Start monitoring and open some apps.");
         }
         cursor.close();
         logView.setText(sb.toString());
@@ -398,10 +424,10 @@ public class MainActivity extends AppCompatActivity {
     private void updateStatus() {
         if (UsageMonitorService.isRunning) {
             statusText.setText("[ STATUS: RUNNING ]");
-            statusText.setTextColor(Color.parseColor("#4caf50"));
+            statusText.setTextColor(Color.parseColor("#00e676"));
         } else {
             statusText.setText("[ STATUS: STOPPED ]");
-            statusText.setTextColor(Color.parseColor("#f44336"));
+            statusText.setTextColor(Color.parseColor("#ff5252"));
         }
     }
 
@@ -409,6 +435,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+        viewLogs(); // Auto-refresh logs when returning to app
     }
 
     @Override
