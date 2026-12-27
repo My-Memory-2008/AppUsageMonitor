@@ -457,8 +457,6 @@
 
 
 
-
-
 package com.appmonitor;
 
 import android.app.AppOpsManager;
@@ -545,7 +543,6 @@ public class MainActivity extends AppCompatActivity {
             statusText.setBackground(statusBg);
         }
         root.addView(statusText);
-
         root.addView(spacer(16));
 
         // Action buttons
@@ -562,7 +559,6 @@ public class MainActivity extends AppCompatActivity {
         root.addView(startBtn);
         root.addView(spacer(12));
         root.addView(stopBtn);
-
         root.addView(spacer(24));
 
         // Log section header
@@ -588,7 +584,7 @@ public class MainActivity extends AppCompatActivity {
 
         logContainer = new LinearLayout(this);
         logContainer.setOrientation(LinearLayout.VERTICAL);
-        logContainer.setPadding(16, 16, 16, 16);
+        logContainer.setPadding(8, 8, 8, 8);
         logScroll.addView(logContainer);
         root.addView(logScroll);
 
@@ -694,59 +690,67 @@ public class MainActivity extends AppCompatActivity {
                 double endTime = cursor.getDouble(3);
                 double duration = cursor.getDouble(4);
 
-                String displayName = (appName != null && !appName.isEmpty()) ? appName : pkg;
+                // Use app_name if available, otherwise format the package name nicely
+                String displayName = (appName != null && !appName.isEmpty()) ? appName : formatPackageName(pkg);
                 String startStr = sdf.format(new Date((long)(startTime * 1000)));
                 String endStr = endTime > 0 ? sdf.format(new Date((long)(endTime * 1000))) : "NOW";
                 String durStr = duration > 0 ? String.format(Locale.getDefault(), "%.1fs", duration) : "—";
 
-                // Create log row
+                // --- Create compact row ---
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setPadding(0, 12, 0, 12);
-                
-                // App icon
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                // Compact padding for tight spacing
+                row.setPadding(16, 10, 16, 10); 
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                row.setLayoutParams(rowParams);
+
+                // App Icon
                 ImageView iconView = new ImageView(this);
-                iconView.setLayoutParams(new LinearLayout.LayoutParams(96, 96));
-                Drawable icon = getAppIcon(pkg);
+                // Fixed size in pixels (~40dp)
+                LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(120, 120);
+                iconParams.setMargins(0, 0, 24, 0);
+                iconView.setLayoutParams(iconParams);
+                iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                
+                Drawable icon = null;
+                try { icon = pm.getApplicationIcon(pkg); } catch (Exception e) {}
+                
                 if (icon != null) {
                     iconView.setImageDrawable(icon);
                 } else {
-                    iconView.setBackgroundColor(Color.parseColor("#2a1f18"));
+                    // Fallback colored square if icon fails
+                    GradientDrawable fallback = new GradientDrawable();
+                    fallback.setColor(Color.parseColor("#d4a574"));
+                    fallback.setCornerRadius(16);
+                    iconView.setImageDrawable(fallback);
                 }
                 row.addView(iconView);
+
+                // Text Info
+                TextView textView = new TextView(this);
+                LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                textView.setLayoutParams(textParams);
                 
-                row.addView(spacer(16));
-                
-                // App info
-                LinearLayout infoContainer = new LinearLayout(this);
-                infoContainer.setOrientation(LinearLayout.VERTICAL);
-                infoContainer.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                
-                TextView nameView = new TextView(this);
-                nameView.setText(displayName);
-                nameView.setTextColor(Color.parseColor("#e8d5b7"));
-                nameView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                nameView.setTextSize(14);
-                infoContainer.addView(nameView);
-                
-                TextView timeView = new TextView(this);
-                timeView.setText(String.format("%s → %s  (%s)", startStr, endStr, durStr));
-                timeView.setTextColor(Color.parseColor("#a89080"));
-                timeView.setTypeface(Typeface.MONOSPACE);
-                timeView.setTextSize(12);
-                infoContainer.addView(timeView);
-                
-                row.addView(infoContainer);
-                
+                // Two-line text: App Name on top, Time/Duration below
+                textView.setText(displayName + "\n" + startStr + " → " + endStr + "  (" + durStr + ")");
+                textView.setTextColor(TEXT);
+                textView.setTypeface(Typeface.MONOSPACE);
+                textView.setTextSize(13);
+                row.addView(textView);
+
                 logContainer.addView(row);
                 
-                // Divider
+                // Thin divider between rows
                 if (count < 14) {
                     View divider = new View(this);
-                    divider.setLayoutParams(new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                    LinearLayout.LayoutParams divParams = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, 2);
+                    divParams.setMargins(16, 0, 16, 0);
+                    divider.setLayoutParams(divParams);
                     divider.setBackgroundColor(Color.parseColor("#2a1f18"));
-                    divider.setPadding(16, 0, 16, 0);
                     logContainer.addView(divider);
                 }
                 
@@ -755,7 +759,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             TextView emptyView = new TextView(this);
             emptyView.setText("  Waiting for activity...\n");
-            emptyView.setTextColor(Color.parseColor("#e8d5b7"));
+            emptyView.setTextColor(TEXT);
             emptyView.setTypeface(Typeface.MONOSPACE);
             emptyView.setTextSize(12);
             emptyView.setPadding(16, 16, 16, 16);
@@ -764,22 +768,32 @@ public class MainActivity extends AppCompatActivity {
         cursor.close();
     }
 
-    private Drawable getAppIcon(String packageName) {
-        try {
-            ApplicationInfo ai = pm.getApplicationInfo(packageName, 0);
-            return pm.getApplicationIcon(ai);
-        } catch (Exception e) {
-            return null;
+    // Helper to turn "com.whatsapp" into "Whatsapp"
+    private String formatPackageName(String pkg) {
+        if (pkg == null) return "Unknown";
+        String name = pkg;
+        if (name.startsWith("com.")) name = name.substring(4);
+        else if (name.startsWith("org.")) name = name.substring(4);
+        else if (name.startsWith("net.")) name = name.substring(4);
+        
+        StringBuilder sb = new StringBuilder();
+        for (String part : name.split("[._]")) {
+            if (!part.isEmpty()) {
+                sb.append(Character.toUpperCase(part.charAt(0)));
+                sb.append(part.substring(1).toLowerCase());
+                sb.append(" ");
+            }
         }
+        return sb.toString().trim();
     }
 
     private void updateStatus() {
         if (UsageMonitorService.isRunning) {
             statusText.setText("[ STATUS: RUNNING ]");
-            statusText.setTextColor(Color.parseColor("#4caf50"));
+            statusText.setTextColor(RUNNING);
         } else {
             statusText.setText("[ STATUS: STOPPED ]");
-            statusText.setTextColor(Color.parseColor("#f44336"));
+            statusText.setTextColor(STOPPED);
         }
     }
 
